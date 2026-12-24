@@ -49,7 +49,7 @@ main,#cover{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 #cover{position:fixed;inset:0;z-index:9;background:var(--act);color:var(--onact);display:grid;place-content:center;padding:28px;text-align:center}#cover[hidden]{display:none}#cover h2{font-size:32px}#cover button{background:var(--card);color:var(--ink);text-align:center;margin-top:12px}body.away main{visibility:hidden}
 .chk .ttl{display:block;text-align:center;font-weight:700;padding-bottom:8px}
 button.go[data-check],button.go[data-go]{margin-top:18px}button.go:disabled{background:var(--soft);color:var(--ink);border-color:var(--soft)}
-.mic{display:inline-flex;align-items:center;gap:8px;width:auto;margin:8px 0 4px;padding:9px 16px 9px 12px}.mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none}.mic rect{fill:currentColor}.mic.rec{background:#c0112d;color:#fff;border-color:#c0112d}.mic[hidden]{display:none}.ms:empty{display:none}.st.fin.no{background:#c0112d}.st.fin{display:inline-block}.res h3{margin:8px 0 6px}.res p{margin-bottom:8px;overflow-wrap:anywhere;white-space:pre-line}.big{font-size:22px;font-weight:700}.tx b.in{font-size:inherit}.resb{margin:14px 0 0}.talk{margin:10px 0 4px}
+.lbl{font-weight:700;margin:14px 0 6px}.let{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}.let button{margin:0;padding:10px 0;text-align:center;font-weight:700}.gr{margin-bottom:12px}.yi{letter-spacing:.11em}.mic{display:inline-flex;align-items:center;gap:8px;width:auto;margin:8px 0 4px;padding:9px 16px 9px 12px}.mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none}.mic rect{fill:currentColor}.mic.rec{background:#c0112d;color:#fff;border-color:#c0112d}.mic[hidden]{display:none}.ms:empty{display:none}.st.fin.no{background:#c0112d}.st.fin{display:inline-block}.res h3{margin:8px 0 6px}.res p{margin-bottom:8px;overflow-wrap:anywhere;white-space:pre-line}.big{font-size:22px;font-weight:700}.tx b.in{font-size:inherit}.resb{margin:14px 0 0}.talk{margin:10px 0 4px}
 @media(max-width:360px){.quiz .seg:not(.wide) button{font-size:13px;padding:6px 0}.quiz .seg:not(.wide):not(.two) button{font-size:12px;letter-spacing:-.03em}.th{flex-basis:88px}.tx b{font-size:18px}}</style></head><body><main id="app"></main><div id="cover" hidden><h2>Завдання сховано</h2><p>Ви вийшли з додатка. Час іде далі.</p><button id="back">Повернутися до завдання</button></div>
 <script>
 {
@@ -253,12 +253,22 @@ border:`<svg viewBox="0 0 640 400" role="img" aria-label="Глобус, прик
 // ЧАС: усе в секундах, змінювати тут
 const TIME={total:55*60,choice:90,sort:120,order:120,task:[15*60,15*60,10*60]};
 const GROUPS=[{subj:'Географія',grade:8,M:GEO8},{subj:'Правознавство',grade:9,M:PRAVO9}];
-// свій клас показуємо першим
-const mine=()=>{const n=parseInt(S.cls);return[...GROUPS].sort((x,y)=>(y.grade===n)-(x.grade===n))};
+// Одне посилання для всіх: клас обирають на першій сторінці. Адреса з номером (?8) відкриває одразу свій клас
+const LINK=(location.search.match(/^\?(\d{1,2})$/)||location.hash.match(/^#(\d{1,2})$/)||[])[1]||'';
+const mine=()=>GROUPS.filter(g=>String(g.grade)===S.cn);
+const grades=()=>[...new Set(GROUPS.map(g=>g.grade))].sort((a,b)=>a-b);
 const KEY='misii-v2',MAIL='tlvschool23@gmail.com',app=document.getElementById('app');
 // Адреса Google-скрипта Ліцею (script.gs), закінчується на /exec. Порожньо: працює Gmail і копіювання
 const SCRIPT='https://script.google.com/macros/s/AKfycbygZj0mWKLqkGdzOJ4eso1bj5ka-Rj13SI25ACm4OWh6xriz5sCMWiS6bP_KWXp4sSf/exec';
-let packed='';
+const DIRECT=false; // на окремому сайті build.js ставить true: додаток надсилає сам, без сторінки Google
+let packed='',busy=false,plain=false; // plain: пряме надсилання не вдалося, кнопка відкриває сторінку Google
+const WHY={subject:'Скрипт не прийняв прізвище або клас. Перевірте їх на головній сторінці.',body:'Скрипт не прийняв текст роботи.',limit:'Зараз надходить забагато робіт. Спробуйте за годину.'};
+async function post(){busy=true;note='Не закривайте сторінку.';draw();const m=st;let r='';
+try{const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);const q=await fetch(SCRIPT,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify([subj(),report()]),signal:c.signal});r=String((await q.json()).r);clearTimeout(t)}catch{}
+busy=false;if(r==='ok'||r==='already'){m.sent=now();note=''}
+else if(r)note='Не вдалося надіслати. '+(WHY[r.replace('error: ','')]||'Причина: '+r+'.')+' Відповіді збережено.';
+else{plain=true;note='Не вдалося надіслати. Перевірте інтернет і натисніть кнопку ще раз: відкриється запасна сторінка надсилання.'}
+if(st===m)draw();else save()}
 const b64=u=>{let s='';for(const c of u)s+=String.fromCharCode(c);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 async function pack(){const u=new TextEncoder().encode(JSON.stringify([subj(),report()]));packed='u'+b64(u);try{packed='z'+b64(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()))}catch{}
 const a=app.querySelector('a[data-send]');if(a)a.href=SCRIPT+'#'+packed}
@@ -272,14 +282,21 @@ let S={name:'',cls:'',cur:null,m:{}},ask=false,note='',need='',M=null,st=null;
 let keeps=true; // чи зберігає браузер дані між відкриттями
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));keeps=localStorage.getItem(KEY)!=null}catch{keeps=false}};
 let edit=false; // відкрито форму «Прізвище та клас»
-const signed=()=>nm().split(' ').length>1&&/^\d{1,2}(-[А-ЯІЇЄҐ]| клас)$/.test(cls()); // той самий формат, що приймає скрипт
+// прізвище, ім’я (кирилицею) і клас зі списку: інакше скрипт не прийме тему листа
+const UA=/^[а-яёіїєґ'’ʼ`\- ]+$/i;
+const signed=()=>[S.sn,S.fn].every(x=>UA.test((x||'').trim())&&/[а-яіїєґ]{2}/i.test(x))&&!!S.cn&&!!S.cl&&LET.includes(S.cl);
+const needed=()=>[S.sn,S.fn].some(x=>/[a-z]/i.test(x||''))?'Впишіть прізвище та ім’я українськими літерами.':!(S.sn||'').trim()||!(S.fn||'').trim()?'Впишіть прізвище та ім’я.':!S.cl||!LET.includes(S.cl)?'Оберіть літеру свого класу.':'Перевірте прізвище та ім’я: у них можуть бути лише українські літери, дефіс і апостроф.';
+const LET='АБВГД';
+const sync=()=>{S.name=[S.sn,S.fn].map(x=>(x||'').trim().replace(/\s+/g,' ')).join(' ').trim();S.cls=S.cn?S.cn+(S.cl?'-'+S.cl:''):''};
+const split=()=>{if(S.sn==null&&S.name){const w=S.name.trim().split(/\s+/);S.sn=w[0]||'';S.fn=w.slice(1).join(' ');const m=(S.cls||'').match(/^\s*(\d{1,2})[\s\-«"]*([а-яіїєґ])?/i);if(m){S.cn=m[1];const l=(m[2]||'').toUpperCase();if(LET.includes(l)&&l)S.cl=l}sync()}}; // дані, збережені старою версією
 const open=id=>{M=ALL.find(m=>m.id===id)||null;S.cur=M?id:null;if(M)st=S.m[id]={...fresh(),...S.m[id]}};
 const cap=s=>s.toLowerCase().replace(/(^|[\s-])(\S)/g,(_,a,b)=>a+b.toUpperCase());
 const nm=()=>(S.name||'').trim().replace(/\s+/g,' ');
-const who=()=>{const w=cap(nm()).split(' ');w[0]=w[0].toUpperCase();return w.join(' ')};
-// латинські A, B, E… схожі на українські літери, скрипт їх не прийме
-const LAT='ABCEHIKMOPTXVGD',KYR='АВСЕНІКМОРТХВГД';
-const cls=()=>{const c=(S.cls||'').trim(),m=c.replace(/клас[уі]?/i,'').replace(/[a-z]/gi,x=>KYR[LAT.indexOf(x.toUpperCase())]||x).trim().match(/^(\d{1,2})\s*[-–—−‑.,/]?\s*[«“„"'‘]?([а-яіїєґ])?[»”"'’]?$/i);return !c?'клас не вказано':m?m[1]+(m[2]?'-'+m[2].toUpperCase():' клас'):c};
+const who=()=>[cap((S.sn||'').trim().replace(/\s+/g,' ')).toUpperCase(),cap((S.fn||'').trim().replace(/\s+/g,' '))].filter(Boolean).join(' ');
+
+
+// номер класу беремо з самої роботи: роботу 9 класу підписує дев’ятикласник
+const cls=()=>{const n=M?M.g.grade:S.cn;return n?S.cl&&LET.includes(S.cl)?n+'-'+S.cl:n+' клас':'клас не вказано'};
 const subj=()=>[cls(),M.g.subj,nm()&&who()].filter(Boolean).join(', ');
 function mail(){const g=b=>`https://mail.google.com/mail/?view=cm&fs=1&to=${MAIL}&su=${encodeURIComponent(subj())}&body=${encodeURIComponent(b)}`;let h=g(report()),paste=false;if(h.length>2000){h=g(PASTE);paste=true}return{h,paste}}
 const phone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
@@ -359,18 +376,20 @@ try{r.start();look()}catch{hush('Не вдалося ввімкнути мікр
 const free=e=>e.target.closest?.('input,textarea,.mailad');
 for(const t of['copy','cut','contextmenu','dragstart'])document.addEventListener(t,e=>{if(!free(e)&&live())e.preventDefault()});
 const field=(id,l,h,big=1)=>`<label for="${id}">${l}</label>${h?`<p class="hint">${h}</p>`:''}${big?`<textarea id="${id}" data-t="${id}">${esc(st.txt[id])}</textarea>${micb(id,'Диктувати')}`:`<input id="${id}" data-t="${id}" value="${esc(st.txt[id])}" autocomplete="off">${micb(id,'Диктувати')}`}`;
-const person=()=>`<label for="name">Прізвище та ім’я</label><input id="name" data-p="name" name="name" value="${esc(S.name)}" autocomplete="name"><label for="cls">Клас із літерою, наприклад 9-В</label><input id="cls" data-p="cls" name="klas" value="${esc(S.cls)}" autocomplete="on">`;
+
+const person=()=>`<label for="sn">Прізвище</label><input id="sn" data-p="sn" name="misii-1" value="${esc(S.sn)}" autocomplete="off" autocorrect="off" spellcheck="false"><label for="fn">Ім’я</label><input id="fn" data-p="fn" name="misii-2" value="${esc(S.fn)}" autocomplete="off" autocorrect="off" spellcheck="false"><p class="lbl" id="ll">Літера класу</p><div class="let" role="group" aria-labelledby="ll">${[...LET].map(x=>`<button type="button" data-let="${x}" class="${S.cl===x?'on':''}" aria-pressed="${S.cl===x}">${M?M.g.grade:S.cn}-${x}</button>`).join('')}</div>`;
 const badge=()=>signed()&&!edit?`<div class="card me"><span>Роботу виконує<b>${esc(who())}, ${esc(cls())}</b></span><button data-edit>Змінити</button></div>`:`<div class="card who">${person()}<p class="hint need" role="alert">${need}</p>${edit?'<button class="go" data-saved>Зберегти</button>':'<p class="hint">Достатньо вписати один раз: додаток запам’ятає.</p>'}</div>`;
 const lost=()=>keeps?'':'<div class="fb"><b>Цей браузер не зберігає дані</b>Прізвище й відповіді зникнуть, якщо закрити сторінку. Відкрийте посилання у звичайному Chrome або Safari, не в приватному вікні.</div>';
 const bar=n=>`<div class="bar" role="progressbar" aria-label="Пройдено" aria-valuemin="0" aria-valuemax="${steps(M)}" aria-valuenow="${n}"><i style="width:${n/steps(M)*100}%"></i></div>`;
 const timer=()=>`<div class="tm"><span>Завдання <b class="tk">${working()?clock(Math.max(0,leftK())):'–'}</b></span><span>Уся робота <b class="tt">${clock(Math.max(0,leftT()))}</b></span></div>`;
 const top=()=>`<button class="home" data-home>← Усі роботи</button>`;
-function home(){return `<h1>Місії</h1><p class="lead">Тематичні роботи у вигляді історій. На кожну є ${TIME.total/60} хвилин, час іде без пауз. Починайте, коли ніщо не заважатиме.</p>
+function home(){if(!S.cn)return `<h1>Міс<span class="yi">і</span>ї</h1><p class="lead">У якому Ви класі?</p>${grades().map(g=>`<button class="go gr" data-grade="${g}">${g} клас</button>`).join('')}`;
+return `<button class="home" data-other>← Усі класи</button><h1>Міс<span class="yi">і</span>ї, ${esc(S.cn)} клас</h1><p class="lead">Тематичні роботи у вигляді історій. На кожну є ${TIME.total/60} хвилин, час іде без пауз. Починайте, коли ніщо не заважатиме.</p>
 ${lost()}${badge()}<button class="go resb" data-res="all">Мої результати${recs().length?`: ${recs().length}`:''}</button>
-${mine().map(g=>`<h2 class="grp">${g.subj}, ${g.grade} клас</h2>${g.M.map(m=>{const s=S.m[m.id],run=s?.t0,fin=s?.v==='end';
+${mine().length?'':`<div class="card"><p>Для Вашого класу робіт ще немає. Вони з’являться тут.</p></div>`}${mine().map(g=>`<h2 class="grp">${g.subj}</h2>${g.M.map(m=>{const s=S.m[m.id],run=s?.t0,fin=s?.v==='end';
 return `<button class="mis" data-open="${m.id}"><span class="th">${PIC[m.pic]}</span><span class="tx"><b>${m.title}</b><span>${m.ref}</span><span class="st ${fin?'fin':''}">${fin?'✓ Завершено':run?'Триває, час іде':'Почати'}</span></span></button>`}).join('')}`).join('')}`}
 function start(){return `${top()}${PIC[M.pic]}<h1>${M.title}</h1><p class="lead">${M.intro}</p>${lost()}${badge()}
-<div class="card"><h2>Перед початком</h2><ul><li>Уся робота: до ${TIME.total/60} хвилин. Коротка ситуація: ${TIME.choice}–${TIME.sort} секунд. Письмові завдання: по ${TIME.task.map(x=>x/60).join(', ')} хвилин.</li><li>Паузи немає, навіть якщо закрити сторінку. Повернутися до попереднього завдання не можна.</li><li>Якщо перейти в іншу програму, завдання сховається, а час ітиме. Учитель побачить у листі час, кількість виходів і чи вставляли Ви готовий текст.</li><li>У завданні про іншу країну шукати на сайтах дозволено.</li><li>Підручник (${M.src}) тримайте поруч. Без нього одне із завдань не виконати.</li></ul>
+<div class="card"><h2>Перед початком</h2><ul><li>Уся робота: до ${TIME.total/60} хвилин. Коротка ситуація: ${TIME.choice}–${TIME.sort} секунд. Письмові завдання: по ${TIME.task.map(x=>x/60).join(', ')} хвилин.</li><li>Паузи немає, навіть якщо закрити сторінку. Повернутися до попереднього завдання не можна.</li><li>Якщо перейти в іншу програму, завдання сховається, а час ітиме. Учитель побачить у листі час, кількість виходів і чи вставляли Ви готовий текст.</li><li>У завданні про іншу країну шукати на сайтах дозволено.</li>${phone?'':'<li>На комп’ютері замість кнопок «Перевірити відповідь» і «Далі» можна натискати пробіл або Enter.</li>'}<li>Підручник (${M.src}) тримайте поруч. Без нього одне із завдань не виконати.</li></ul>
 <h3>За що бали</h3><ul><li>${M.Q.length} ситуацій: до 5 балів. Після «Перевірити відповідь» змінити її не можна.</li>${M.T.map(t=>`<li>${t.short==='Порівняння'?'Порівняння з іншою країною':t.t}: до ${t.max} балів${t.extra?', на вибір, для 11–12 балів':''}.</li>`).join('')}</ul>
 <p>Пишіть самостійно, своїми словами, без штучного інтелекту. Учитель може поставити кілька запитань за Вашими відповідями.</p></div>
 <div class="card"><h2>Відповідати можна голосом</h2><p>${SR&&!deaf?'У письмових завданнях під полями є кнопка «Диктувати». Перевірте мікрофон зараз, доки час не йде. Браузер може запитати дозвіл і оновити сторінку. Голос перетворює на текст браузер (Google або Apple), аудіозапису в роботі немає.':'У письмових завданнях текст можна надиктувати. '+KEYB}</p>${micb('try','Перевірити мікрофон')}</div>
@@ -386,9 +405,9 @@ function task(k){const t=M.T[k],l=st.late;return `${timer()}${bar(M.Q.length+k)}
 function end(){const miss=[];const left=M.Q.filter((_,i)=>st.ans[i]==null||st.ans[i]===-1).length;if(left)miss.push('ситуації без відповіді: '+left);
 M.T.forEach(t=>{if(!t.extra)t.F.forEach(f=>{if(!(st.txt[f[0]]||'').trim())miss.push(`${t.short.toLowerCase()}: ${f[1].toLowerCase()}`)})});
 const p=!signed();const {h}=mail();
-return `${top()}${bar(steps(M))}<h2>${st.full?'Час вийшов, роботу завершено':'Роботу завершено'}</h2><p>Витрачено ${hms(used())}. Виходів із додатка: ${st.out}.</p>${miss.length?`<div class="fb"><b>Залишилося порожнім:</b>${esc(miss.join('; '))}.</div>`:''}${log(1)}${p?`<h3>Підпишіть роботу</h3>${person()}`:''}
-<h3>Надішліть роботу на пошту Ліцею</h3><p>${SCRIPT?'Натисніть кнопку. Відкриється сторінка Ліцею і сама надішле роботу. Дочекайтеся напису «Роботу надіслано».':`Натисніть кнопку. Відповіді скопіюються, і ${phone?'відкриється Gmail. Якщо лист порожній, візьміть його частини нижче':'відкриється лист Gmail з адресою Ліцею. Вставте відповіді й надішліть'}.`}</p>
-<a class="go" href="${esc(h)}" target="_blank" rel="noopener" data-send>Надіслати на пошту Ліцею</a><p role="status">${note}</p><h3>${SCRIPT?'Якщо не надіслалося':phone?'Якщо лист порожній або не відкрився':'Якщо лист не відкрився'}</h3><p>Відкрийте пошту самі, створіть новий лист і вставте три частини по черзі:</p><div class="parts"><button data-copy="to"><b>1. Скопіювати адресу</b><span class="mailad">${MAIL}</span></button><button data-copy="su"><b>2. Скопіювати тему</b><span class="mailad">${esc(subj())}</span></button><button data-copy="re"><b>3. Скопіювати відповіді</b><span>увесь текст, що нижче</span></button></div><p role="status" class="cps"></p><label for="out">Ваші відповіді</label><textarea id="out" readonly>${esc(report())}</textarea>
+return `${top()}${bar(steps(M))}<h2>${st.full?'Час вийшов, роботу завершено':'Роботу завершено'}</h2><p>Витрачено ${hms(used())}. Виходів із додатка: ${st.out}.</p>${miss.length?`<div class="fb"><b>Залишилося порожнім:</b>${esc(miss.join('; '))}.</div>`:''}${log(1)}${p?`<h3>Підпишіть роботу</h3><p>Прізвище та ім’я впишіть українськими літерами.</p>${person()}`:''}
+${st.sent?`<div class="fb right"><b>✓ Роботу надіслано</b>Лист «${esc(subj())}» уже на пошті Ліцею.</div>`:`<h3>Надішліть роботу на пошту Ліцею</h3><p>${DIRECT&&!plain?'Натисніть кнопку й дочекайтеся напису «Роботу надіслано».':SCRIPT?'Натисніть кнопку. Відкриється сторінка Ліцею і сама надішле роботу. Дочекайтеся напису «Роботу надіслано».':`Натисніть кнопку. Відповіді скопіюються, і ${phone?'відкриється Gmail. Якщо лист порожній, візьміть його частини нижче':'відкриється лист Gmail з адресою Ліцею. Вставте відповіді й надішліть'}.`}</p>
+<a class="go" href="${esc(h)}" target="_blank" rel="noopener" data-send aria-disabled="${busy}">${busy?'Надсилаємо…':'Надіслати на пошту Ліцею'}</a><p role="status">${esc(note)}</p>`}<h3>${SCRIPT?'Якщо не надіслалося':phone?'Якщо лист порожній або не відкрився':'Якщо лист не відкрився'}</h3><p>Відкрийте пошту самі, створіть новий лист і вставте три частини по черзі:</p><div class="parts"><button data-copy="to"><b>1. Скопіювати адресу</b><span class="mailad">${MAIL}</span></button><button data-copy="su"><b>2. Скопіювати тему</b><span class="mailad">${esc(subj())}</span></button><button data-copy="re"><b>3. Скопіювати відповіді</b><span>увесь текст, що нижче</span></button></div><p role="status" class="cps"></p><label for="out">Ваші відповіді</label><textarea id="out" readonly>${esc(report())}</textarea>
 <button data-res="all">Переглянути мої результати</button><button class="link" data-reset>${ask?'Натисніть ще раз: відповіді зітруться, а в листі буде видно нову спробу':'Пройти ще раз'}</button>`}
 const used=()=>sec(st.t1-st.t0);
 function log(all){const r=st.ord.map(i=>[M.Q[i],i]).map(([q,i])=>st.ans[i]==null?'':`<div class="${right(i)?'':'bad'}"><span>${q.t}</span><span>${pl(right(i)?.5:0)}</span></div>`).join('');if(!r)return'';
@@ -402,20 +421,24 @@ return [`${M.g.subj}, ${M.g.grade} клас.\nТематична робота «
 function draw(up){hush();let h;if(M&&!st.t0)st.v='start';if(!M)h=pan!=null?panel():home();else{st.i=Math.min(Math.max(st.i|0,0),M.Q.length-1);const k=/^t(\d)$/.exec(st.v);h=k&&M.T[k[1]]?task(+k[1]):st.v==='quiz'?quiz():st.v==='end'?end():start()}
 app.innerHTML=h;save();if(SCRIPT&&M&&st.v==='end')pack();if(up)scrollTo(0,0);if(M&&st.v==='quiz'&&st.ans[qi()]!=null)app.querySelector('.fb')?.scrollIntoView({block:'nearest'})}
 app.addEventListener('paste',e=>{const k=M?kT():-1;if(k>=0&&e.target.dataset.t&&e.target.dataset.t!=='src'){st.pst[k]=(st.pst[k]||0)+(e.clipboardData?.getData('text')||'').length;save()}});
-app.addEventListener('input',e=>{const d=e.target.dataset;if(vo&&d.t===vo.id)hush();if(d.t){st.txt[d.t]=e.target.value;save()}if(d.p){S[d.p]=e.target.value;save();const o=document.getElementById('out');if(o){o.value=report();if(SCRIPT)pack()}}});
+function signedNow(){sync();save();const n=app.querySelector('.need');if(n)n.textContent=need='';const su=app.querySelector('[data-copy=su] span');if(su)su.textContent=subj()}
+app.addEventListener('input',e=>{const d=e.target.dataset;if(vo&&d.t===vo.id)hush();if(d.t){st.txt[d.t]=e.target.value;save()}if(d.p){S[d.p]=e.target.value;signedNow();const o=document.getElementById('out');if(o){o.value=report();if(SCRIPT)pack()}}});
 const copy=async t=>{try{await navigator.clipboard.writeText(t||report());return true}catch{return false}};
-app.addEventListener('click',e=>{const a=e.target.closest('a[data-send]');if(!a||SCRIPT)return;const{h,paste}=mail();a.href=h;const s=app.querySelector('[role=status]');copy().then(ok=>{s.textContent=!paste?'Перевірте лист, що відкрився, і натисніть «Надіслати».':ok?'Відповіді скопійовано. Вставте їх у лист, що відкрився.':'Автоматично скопіювати не вдалося. Натисніть «Скопіювати відповіді», потім вставте їх у лист.'})});
+app.addEventListener('click',e=>{const a=e.target.closest('a[data-send]');if(!a)return;if(!signed()){e.preventDefault();app.querySelector('p[role=status]:not(.cps)').textContent=needed();document.getElementById('sn')?.scrollIntoView({block:'center'});return}if(DIRECT&&!plain){e.preventDefault();if(busy)return;if(!signed()){note=needed();return draw()}return post()}if(SCRIPT)return;const{h,paste}=mail();a.href=h;const s=app.querySelector('[role=status]');copy().then(ok=>{s.textContent=!paste?'Перевірте лист, що відкрився, і натисніть «Надіслати».':ok?'Відповіді скопійовано. Вставте їх у лист, що відкрився.':'Автоматично скопіювати не вдалося. Натисніть «Скопіювати відповіді», потім вставте їх у лист.'})});
 app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.mic)return mic(d.mic);
+if(d.let){S.cl=d.let;signedNow();for(const x of app.querySelectorAll('[data-let]')){const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}const o=document.getElementById('out');if(o){o.value=report();if(SCRIPT)pack()}return}
+if(d.grade){S.cn=d.grade;sync();return draw(1)}
+if('other'in d){S.cn='';edit=false;need='';sync();return draw(1)}
 if('reset'in d){if(ask){S.m[M.id]=st=fresh(st.n+1);ask=false;note='';return draw(1)}ask=true;return draw()}
 if('step'in d){const k=kT();if(live()&&!st.late&&!ask&&M.T[k].F.some(f=>!(st.txt[f[0]]||'').trim())){ask=true;draw();app.querySelector('.fb')?.scrollIntoView({block:'center'});return}
 ask=false;if(!st.late)spend();st.late=0;if(k<M.T.length-1){st.v='t'+(k+1);st.ts=now()}else stop();return draw(1)}
 ask=false;
 if(d.res){edit=false;need='';open(null);pan=d.res==='all'?'all':+d.res;return draw(1)}
 if('home'in d){pan=null;edit=false;need='';open(null);return draw(1)}
-if(d.open){pan=null;edit=false;need='';open(d.open);back();return draw(1)}
-if('edit'in d){edit=true;draw();document.getElementById('name').focus();return}
-if('saved'in d||'begin'in d){if(!signed()){edit='saved'in d;need='Впишіть прізвище та ім’я, а клас лише числом і літерою, наприклад 9-В.';draw();const f=document.getElementById(nm().split(' ').length>1?'cls':'name');f.focus();f.scrollIntoView({block:'center'});return}edit=false;need='';if('saved'in d)return draw()}
+if(d.open){pan=null;note='';plain=false;edit=false;need='';open(d.open);back();return draw(1)}
+if('edit'in d){edit=true;draw();document.getElementById('sn').focus();return}
+if('saved'in d||'begin'in d){if(!signed()){edit='saved'in d;need=needed();draw();const f=document.getElementById(/літеру/.test(need)?'ll':UA.test((S.sn||'').trim())?'fn':'sn');f.focus();f.scrollIntoView({block:'center'});return}edit=false;need='';if('saved'in d)return draw()}
 if('begin'in d){begin();return draw(1)}
 if(M&&st.v==='quiz'){const z=qi(),un=st.ans[z]==null;
 if(d.a&&un){st.tmp=[+d.a];return draw()}
@@ -426,8 +449,13 @@ if('next'in d){st.tmp=[];if(st.i<M.Q.length-1)st.i++;else st.v='t0';st.ts=now();
 if('copy'in d){const w=d.copy,t={to:MAIL,su:subj(),re:report()}[w],ok=await copy(t),n=app.querySelector('.cps');
 if(ok)n.textContent={to:'Адресу скопійовано. Вставте її в поле «Кому».',su:'Тему скопійовано. Вставте її в поле «Тема».',re:'Відповіді скопійовано. Вставте їх у текст листа.'}[w];
 else{if(w==='re'){const o=document.getElementById('out');o.focus();o.select()}n.textContent='Автоматично скопіювати не вдалося. '+(w==='re'?'Текст нижче виділено: скопіюйте його вручну.':'Утримуйте палець на тексті й скопіюйте його.')}}});
+// Пробіл та Enter натискають головну кнопку ситуації. У письмових завданнях ні: там вони потрібні для тексту
+let kt=0;
+document.addEventListener('keydown',e=>{if(e.key!==' '&&e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||!M||st.v!=='quiz'||!cover.hidden)return;
+if(document.activeElement?.closest?.('button:not(:disabled),a,input,textarea'))return;
+const g=app.querySelector('.act .go:not(:disabled)');e.preventDefault();if(!g||e.repeat||now()-kt<350)return;kt=now();g.click()});
 const good=x=>x&&typeof x==='object'&&x.m&&typeof x.m==='object';
-const boot=d=>{let s=d;if(!good(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(good(s))S={...S,...s};old();open(S.cur);draw();if(M&&st.aw){back()}tick()};
+const boot=d=>{let s=d;if(!good(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(good(s))S={...S,...s};split();old();if(LINK)S.cn=LINK;sync();open(S.cur);if(M&&!live()&&String(M.g.grade)!==S.cn)open(null);draw();if(M&&st.aw){back()}tick()};
 const hot=null;hot?.snapshot?.(()=>S);
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 
