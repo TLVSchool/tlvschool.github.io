@@ -272,12 +272,14 @@ let S={name:'',cls:'',cur:null,m:{}},ask=false,note='',need='',M=null,st=null;
 let keeps=true; // чи зберігає браузер дані між відкриттями
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));keeps=localStorage.getItem(KEY)!=null}catch{keeps=false}};
 let edit=false; // відкрито форму «Прізвище та клас»
-const signed=()=>nm().split(' ').length>1&&/^\d/.test((S.cls||'').trim());
+const signed=()=>nm().split(' ').length>1&&/^\d{1,2}(-[А-ЯІЇЄҐ]| клас)$/.test(cls()); // той самий формат, що приймає скрипт
 const open=id=>{M=ALL.find(m=>m.id===id)||null;S.cur=M?id:null;if(M)st=S.m[id]={...fresh(),...S.m[id]}};
 const cap=s=>s.toLowerCase().replace(/(^|[\s-])(\S)/g,(_,a,b)=>a+b.toUpperCase());
 const nm=()=>(S.name||'').trim().replace(/\s+/g,' ');
 const who=()=>{const w=cap(nm()).split(' ');w[0]=w[0].toUpperCase();return w.join(' ')};
-const cls=()=>{const c=(S.cls||'').trim(),m=c.replace(/клас/i,'').trim().match(/^(\d{1,2})\s*[-–—]?\s*[«"]?([а-яіїєґ])?[»"]?$/i);return !c?'клас не вказано':m?m[1]+(m[2]?'-'+m[2].toUpperCase():' клас'):c};
+// латинські A, B, E… схожі на українські літери, скрипт їх не прийме
+const LAT='ABCEHIKMOPTXVGD',KYR='АВСЕНІКМОРТХВГД';
+const cls=()=>{const c=(S.cls||'').trim(),m=c.replace(/клас[уі]?/i,'').replace(/[a-z]/gi,x=>KYR[LAT.indexOf(x.toUpperCase())]||x).trim().match(/^(\d{1,2})\s*[-–—−‑.,/]?\s*[«“„"'‘]?([а-яіїєґ])?[»”"'’]?$/i);return !c?'клас не вказано':m?m[1]+(m[2]?'-'+m[2].toUpperCase():' клас'):c};
 const subj=()=>[cls(),M.g.subj,nm()&&who()].filter(Boolean).join(', ');
 function mail(){const g=b=>`https://mail.google.com/mail/?view=cm&fs=1&to=${MAIL}&su=${encodeURIComponent(subj())}&body=${encodeURIComponent(b)}`;let h=g(report()),paste=false;if(h.length>2000){h=g(PASTE);paste=true}return{h,paste}}
 const phone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
@@ -383,7 +385,7 @@ function task(k){const t=M.T[k],l=st.late;return `${timer()}${bar(M.Q.length+k)}
 <button class="go" data-step>${k<M.T.length-1?'Далі':'Завершити'}</button>`}
 function end(){const miss=[];const left=M.Q.filter((_,i)=>st.ans[i]==null||st.ans[i]===-1).length;if(left)miss.push('ситуації без відповіді: '+left);
 M.T.forEach(t=>{if(!t.extra)t.F.forEach(f=>{if(!(st.txt[f[0]]||'').trim())miss.push(`${t.short.toLowerCase()}: ${f[1].toLowerCase()}`)})});
-const p=!nm()||!(S.cls||'').trim();const {h}=mail();
+const p=!signed();const {h}=mail();
 return `${top()}${bar(steps(M))}<h2>${st.full?'Час вийшов, роботу завершено':'Роботу завершено'}</h2><p>Витрачено ${hms(used())}. Виходів із додатка: ${st.out}.</p>${miss.length?`<div class="fb"><b>Залишилося порожнім:</b>${esc(miss.join('; '))}.</div>`:''}${log(1)}${p?`<h3>Підпишіть роботу</h3>${person()}`:''}
 <h3>Надішліть роботу на пошту Ліцею</h3><p>${SCRIPT?'Натисніть кнопку. Відкриється сторінка Ліцею і сама надішле роботу. Дочекайтеся напису «Роботу надіслано».':`Натисніть кнопку. Відповіді скопіюються, і ${phone?'відкриється Gmail. Якщо лист порожній, візьміть його частини нижче':'відкриється лист Gmail з адресою Ліцею. Вставте відповіді й надішліть'}.`}</p>
 <a class="go" href="${esc(h)}" target="_blank" rel="noopener" data-send>Надіслати на пошту Ліцею</a><p role="status">${note}</p><h3>${SCRIPT?'Якщо не надіслалося':phone?'Якщо лист порожній або не відкрився':'Якщо лист не відкрився'}</h3><p>Відкрийте пошту самі, створіть новий лист і вставте три частини по черзі:</p><div class="parts"><button data-copy="to"><b>1. Скопіювати адресу</b><span class="mailad">${MAIL}</span></button><button data-copy="su"><b>2. Скопіювати тему</b><span class="mailad">${esc(subj())}</span></button><button data-copy="re"><b>3. Скопіювати відповіді</b><span>увесь текст, що нижче</span></button></div><p role="status" class="cps"></p><label for="out">Ваші відповіді</label><textarea id="out" readonly>${esc(report())}</textarea>
@@ -413,7 +415,7 @@ if(d.res){edit=false;need='';open(null);pan=d.res==='all'?'all':+d.res;return dr
 if('home'in d){pan=null;edit=false;need='';open(null);return draw(1)}
 if(d.open){pan=null;edit=false;need='';open(d.open);back();return draw(1)}
 if('edit'in d){edit=true;draw();document.getElementById('name').focus();return}
-if('saved'in d||'begin'in d){if(!signed()){edit='saved'in d;need='Впишіть прізвище та ім’я, а клас почніть із цифри, наприклад 9-В.';draw();const f=document.getElementById(nm().split(' ').length>1?'cls':'name');f.focus();f.scrollIntoView({block:'center'});return}edit=false;need='';if('saved'in d)return draw()}
+if('saved'in d||'begin'in d){if(!signed()){edit='saved'in d;need='Впишіть прізвище та ім’я, а клас лише числом і літерою, наприклад 9-В.';draw();const f=document.getElementById(nm().split(' ').length>1?'cls':'name');f.focus();f.scrollIntoView({block:'center'});return}edit=false;need='';if('saved'in d)return draw()}
 if('begin'in d){begin();return draw(1)}
 if(M&&st.v==='quiz'){const z=qi(),un=st.ans[z]==null;
 if(d.a&&un){st.tmp=[+d.a];return draw()}
